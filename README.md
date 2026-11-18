@@ -1,16 +1,41 @@
-# React + Vite
+# Paldododo 💰
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A clean, responsive money budgeting website to record, organize and monitor daily spending.
+Built with React, Vite, plain CSS, React Hooks and localStorage.
 
-Currently, two official plugins are available:
+## Features
+- Add and delete expenses (with delete confirmation)
+- Form validation (no empty fields, no negative or zero amounts, no future dates)
+- Category filter, search by name, sort by newest/oldest
+- Auto-updating summary: total, transaction count, average, highest expense
+- Spending breakdown per category
+- Expenses saved in localStorage
+- Philippine Peso (₱) formatting
+- Filipino greeting based on time of day
+- Responsive: desktop, tablet, mobile
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Requirements
+- Node.js 18 or newer
 
-## React Compiler
+## Installation
+```bash
+npm install
+npm run dev
+```
+Open the link shown in the terminal (usually http://localhost:5173).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Build for production
+```bash
+npm run build
+npm run preview
+```
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Project structure
+```
+src/
+├── components/   Reusable UI pieces (Sidebar, Header, ExpenseForm, ...)
+├── styles/       global.css (base) and dashboard.css (layout)
+├── utils/        helpers.js (currency, dates, categories)
+├── App.jsx       Main state and logic
+└── main.jsx      Entry point
+``
