@@ -7,14 +7,20 @@ import ExpenseForm from "./components/ExpenseForm";
 import ExpenseList from "./components/ExpenseList";
 import CategoriesView from "./components/CategoriesView";
 import SettingsView from "./components/SettingsView";
+import ConfirmDialog from "./components/ConfirmDialog";
+import EditExpenseModal from "./components/EditExpenseModal";
 import {
+  CATEGORIES,
   formatCurrency,
   getCurrentMonthKey,
   getCurrentMonthLabel,
+  getMonthSpending,
+  getBudgetStatus,
 } from "./utils/helpers";
 
 const STORAGE_KEY = "paldododo-expenses";
 const BUDGET_KEY = "paldododo-budget";
+const CATEGORY_BUDGETS_KEY = "paldododo-category-budgets";
 
 // Runs once when the app starts: load saved expenses
 function loadExpenses() {
@@ -37,24 +43,49 @@ function loadBudget() {
   }
 }
 
+// Loads category limits, e.g. { Food: 5000, Bills: 3000 }
+function loadCategoryBudgets() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CATEGORY_BUDGETS_KEY));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const clean = {};
+    CATEGORIES.forEach((category) => {
+      const number = Number(parsed[category]);
+      if (Number.isFinite(number) && number > 0) clean[category] = number;
+    });
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
   const [expenses, setExpenses] = useState(loadExpenses);
   const [budget, setBudget] = useState(loadBudget);
+  const [categoryBudgets, setCategoryBudgets] = useState(loadCategoryBudgets);
   const [view, setView] = useState("dashboard");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
   const [notice, setNotice] = useState(null);
 
-  // Save to localStorage every time expenses change
+  // Modal state: which item is waiting for a decision (null = modal closed)
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+
+  // ---------- Persist to localStorage ----------
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
   }, [expenses]);
 
-  // Save the budget every time it changes
   useEffect(() => {
     localStorage.setItem(BUDGET_KEY, String(budget));
   }, [budget]);
+
+  useEffect(() => {
+    localStorage.setItem(CATEGORY_BUDGETS_KEY, JSON.stringify(categoryBudgets));
+  }, [categoryBudgets]);
 
   // Hide the feedback message after 3 seconds
   useEffect(() => {
@@ -72,11 +103,18 @@ export default function App() {
       ? expenses.reduce((max, e) => (e.amount > max.amount ? e : max), expenses[0])
       : null;
 
-  // Spending for the current month only (dates look like "2026-11-17")
+  // This month's spending: overall and per category
   const monthKey = getCurrentMonthKey();
-  const monthSpent = expenses
-    .filter((e) => e.date.startsWith(monthKey))
-    .reduce((sum, e) => sum + e.amount, 0);
+  const { total: monthSpent, byCategory: monthByCategory } = getMonthSpending(
+    expenses,
+    monthKey
+  );
+
+  // Categories that are near or over their monthly limit
+  const categoryAlerts = CATEGORIES.map((category) => ({
+    category,
+    status: getBudgetStatus(monthByCategory[category] || 0, categoryBudgets[category] || 0),
+  })).filter((item) => item.status === "near" || item.status === "over");
 
   // ---------- Filter -> search -> sort ----------
   const visibleExpenses = expenses
@@ -88,47 +126,99 @@ export default function App() {
         : a.date.localeCompare(b.date) || a.id - b.id
     );
 
-  // ---------- Handlers ----------
-  function handleAddExpense(expense) {
-    setExpenses((prev) => [expense, ...prev]);
+  // ---------- Budget warnings for toasts ----------
+  // Takes the expense list AFTER a change and builds the message to show
+  function withBudgetWarnings(text, nextExpenses, category, touchesThisMonth) {
+    if (!touchesThisMonth) return { type: "success", text };
 
-    // Default feedback, upgraded to a warning if the budget is nearly used up
-    let message = { type: "success", text: `"${expense.name}" was added.` };
+    const month = getMonthSpending(nextExpenses, monthKey);
+    const warnings = [];
+    let type = "success";
 
-    if (budget > 0 && expense.date.startsWith(monthKey)) {
-      const newSpent = monthSpent + expense.amount;
-      if (newSpent > budget) {
-        message = {
-          type: "danger",
-          text: `"${expense.name}" added. You're over budget by ${formatCurrency(newSpent - budget)}.`,
-        };
-      } else if (newSpent >= budget * 0.8) {
-        message = {
-          type: "warning",
-          text: `"${expense.name}" added. You've used ${Math.round((newSpent / budget) * 100)}% of your budget.`,
-        };
-      }
+    const overall = getBudgetStatus(month.total, budget);
+    if (overall === "over") {
+      warnings.push(`Monthly budget exceeded by ${formatCurrency(month.total - budget)}.`);
+      type = "danger";
+    } else if (overall === "near") {
+      warnings.push(`You've used ${Math.round((month.total / budget) * 100)}% of your monthly budget.`);
+      type = "warning";
     }
 
-    setNotice(message);
+    const limit = categoryBudgets[category] || 0;
+    const spent = month.byCategory[category] || 0;
+    const categoryStatus = getBudgetStatus(spent, limit);
+    if (categoryStatus === "over") {
+      warnings.push(`${category} is over its limit by ${formatCurrency(spent - limit)}.`);
+      type = "danger";
+    } else if (categoryStatus === "near") {
+      warnings.push(`${category} is at ${Math.round((spent / limit) * 100)}% of its limit.`);
+      if (type !== "danger") type = "warning";
+    }
+
+    return { type, text: [text, ...warnings].join(" ") };
   }
 
-  function handleDeleteExpense(id) {
+  // ---------- Expense handlers ----------
+  function handleAddExpense(expense) {
+    const next = [expense, ...expenses];
+    setExpenses(next);
+    setNotice(
+      withBudgetWarnings(
+        `"${expense.name}" was added.`,
+        next,
+        expense.category,
+        expense.date.startsWith(monthKey)
+      )
+    );
+  }
+
+  function handleUpdateExpense(updated) {
+    const original = expenses.find((e) => e.id === updated.id);
+    setEditTarget(null);
+    if (!original) return;
+
+    const unchanged =
+      original.name === updated.name &&
+      original.amount === updated.amount &&
+      original.category === updated.category &&
+      original.date === updated.date;
+    if (unchanged) return;
+
+    const next = expenses.map((e) => (e.id === updated.id ? { ...e, ...updated } : e));
+    setExpenses(next);
+
+    const touchesThisMonth =
+      original.date.startsWith(monthKey) || updated.date.startsWith(monthKey);
+    setNotice(
+      withBudgetWarnings(
+        `"${updated.name}" was updated.`,
+        next,
+        updated.category,
+        touchesThisMonth
+      )
+    );
+  }
+
+  // Step 1: open the confirmation modal
+  function handleDeleteClick(id) {
     const target = expenses.find((e) => e.id === id);
-    if (!target) return;
-    const confirmed = window.confirm(`Delete "${target.name}"? This cannot be undone.`);
-    if (!confirmed) return;
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
-    setNotice({ type: "danger", text: `"${target.name}" was deleted.` });
+    if (target) setDeleteTarget(target);
   }
 
-  function handleClearAll() {
-    const confirmed = window.confirm("Delete ALL expenses? This cannot be undone.");
-    if (!confirmed) return;
+  // Step 2: user confirmed in the modal
+  function confirmDelete() {
+    setExpenses((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    setNotice({ type: "danger", text: `"${deleteTarget.name}" was deleted.` });
+    setDeleteTarget(null);
+  }
+
+  function confirmClearAll() {
     setExpenses([]);
     setNotice({ type: "danger", text: "All expenses were cleared." });
+    setShowClearConfirm(false);
   }
 
+  // ---------- Budget handlers ----------
   function handleSaveBudget(amount) {
     setBudget(amount);
     setNotice(
@@ -138,6 +228,21 @@ export default function App() {
     );
   }
 
+  function handleSaveCategoryBudget(category, amount) {
+    setCategoryBudgets((prev) => {
+      const next = { ...prev };
+      if (amount > 0) next[category] = amount;
+      else delete next[category];
+      return next;
+    });
+    setNotice(
+      amount > 0
+        ? { type: "success", text: `${category} budget set to ${formatCurrency(amount)}.` }
+        : { type: "danger", text: `${category} budget removed.` }
+    );
+  }
+
+  // ---------- Navigation helpers ----------
   function handleAddClick() {
     setView("dashboard");
     setTimeout(() => {
@@ -164,7 +269,8 @@ export default function App() {
     onSortChange: setSort,
     categoryFilter,
     onCategoryChange: setCategoryFilter,
-    onDelete: handleDeleteExpense,
+    onEdit: setEditTarget,
+    onDelete: handleDeleteClick,
   };
 
   return (
@@ -204,6 +310,7 @@ export default function App() {
               budget={budget}
               spent={monthSpent}
               monthLabel={getCurrentMonthLabel()}
+              categoryAlerts={categoryAlerts}
               onSave={handleSaveBudget}
             />
 
@@ -217,13 +324,49 @@ export default function App() {
         {view === "transactions" && <ExpenseList {...listProps} />}
 
         {view === "categories" && (
-          <CategoriesView expenses={expenses} onSelectCategory={handleSelectCategory} />
+          <CategoriesView
+            expenses={expenses}
+            categoryBudgets={categoryBudgets}
+            monthSpent={monthByCategory}
+            monthLabel={getCurrentMonthLabel()}
+            onSaveBudget={handleSaveCategoryBudget}
+            onSelectCategory={handleSelectCategory}
+          />
         )}
 
         {view === "settings" && (
-          <SettingsView count={count} onClearAll={handleClearAll} />
+          <SettingsView count={count} onClearAll={() => setShowClearConfirm(true)} />
         )}
       </main>
+
+      {/* ---------- Modals ---------- */}
+      {editTarget && (
+        <EditExpenseModal
+          expense={editTarget}
+          onSave={handleUpdateExpense}
+          onCancel={() => setEditTarget(null)}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete expense?"
+          message={`"${deleteTarget.name}" (${formatCurrency(deleteTarget.amount)}) will be permanently removed. This cannot be undone.`}
+          confirmLabel="Delete"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {showClearConfirm && (
+        <ConfirmDialog
+          title="Clear all expenses?"
+          message={`All ${count} saved ${count === 1 ? "expense" : "expenses"} will be permanently deleted. Your budgets are kept. This cannot be undone.`}
+          confirmLabel="Clear all"
+          onConfirm={confirmClearAll}
+          onCancel={() => setShowClearConfirm(false)}
+        />
+      )}
 
       {notice && (
         <div className={`toast toast-${notice.type}`} role="status">

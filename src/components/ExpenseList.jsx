@@ -10,6 +10,7 @@ export default function ExpenseList({
   onSortChange,
   categoryFilter,
   onCategoryChange,
+  onEdit,
   onDelete,
 }) {
   let emptyMessage = null;
@@ -73,7 +74,7 @@ export default function ExpenseList({
           </div>
           <ul className="expense-list">
             {expenses.map((expense) => (
-              <ExpenseItem key={expense.id} expense={expense} onDelete={onDelete} />
+              <ExpenseItem key={expense.id} expense={expense} onEdit={onEdit} onDelete={onDelete} />
             ))}
           </ul>
         </>

@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { formatCurrency } from "../utils/helpers";
+import {
+  formatCurrency,
+  getBudgetStatus,
+  getBudgetPercent,
+  validateBudgetAmount,
+} from "../utils/helpers";
 
-export default function BudgetCard({ budget, spent, monthLabel, onSave }) {
+export default function BudgetCard({ budget, spent, monthLabel, categoryAlerts, onSave }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
 
   const hasBudget = budget > 0;
   const remaining = budget - spent;
-  const percent = hasBudget ? Math.round((spent / budget) * 100) : 0;
-
-  let status = "safe";
-  if (hasBudget && spent > budget) status = "over";
-  else if (hasBudget && percent >= 80) status = "near";
+  const percent = getBudgetPercent(spent, budget);
+  const status = getBudgetStatus(spent, budget);
 
   function startEdit() {
     setValue(hasBudget ? String(budget) : "");
@@ -22,18 +24,12 @@ export default function BudgetCard({ budget, spent, monthLabel, onSave }) {
 
   function handleSubmit(event) {
     event.preventDefault();
-    const number = Number(value);
-
-    if (value === "" || Number.isNaN(number) || number <= 0) {
-      setError("Enter a budget greater than ₱0.");
+    const message = validateBudgetAmount(value);
+    if (message) {
+      setError(message);
       return;
     }
-    if (number > 100000000) {
-      setError("Budget is too large.");
-      return;
-    }
-
-    onSave(Math.round(number * 100) / 100);
+    onSave(Math.round(Number(value) * 100) / 100);
     setEditing(false);
   }
 
@@ -68,6 +64,7 @@ export default function BudgetCard({ budget, spent, monthLabel, onSave }) {
               id="budget-amount"
               className={`input ${error ? "invalid" : ""}`}
               type="number"
+              inputMode="decimal"
               min="0.01"
               step="0.01"
               placeholder="e.g. 15000"
@@ -125,6 +122,22 @@ export default function BudgetCard({ budget, spent, monthLabel, onSave }) {
         <p className="muted">
           No budget set. Set a monthly spending limit to see how much you have left.
         </p>
+      )}
+
+      {/* Warnings from per-category budgets */}
+      {!editing && categoryAlerts.length > 0 && (
+        <div className="category-alerts">
+          <p className="budget-label">Category warnings</p>
+          <ul>
+            {categoryAlerts.map(({ category, status: alertStatus }) => (
+              <li key={category}>
+                <span className={`alert-chip alert-chip-${alertStatus}`}>
+                  {category}: {alertStatus === "over" ? "over limit" : "near limit"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

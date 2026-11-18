@@ -1,6 +1,6 @@
 import { formatCurrency, formatDate } from "../utils/helpers";
 
-export default function ExpenseItem({ expense, onDelete }) {
+export default function ExpenseItem({ expense, onEdit, onDelete }) {
   return (
     <li className="expense-item">
       <span className="item-name">{expense.name}</span>
@@ -14,26 +14,50 @@ export default function ExpenseItem({ expense, onDelete }) {
       <span className="item-date">{formatDate(expense.date)}</span>
       <span className="item-amount">{formatCurrency(expense.amount)}</span>
 
-      <button
-        className="icon-btn"
-        onClick={() => onDelete(expense.id)}
-        aria-label={`Delete ${expense.name}`}
-        title="Delete"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+      <div className="item-actions">
+        <button
+          className="icon-btn icon-btn-edit"
+          onClick={() => onEdit(expense)}
+          aria-label={`Edit ${expense.name}`}
+          title="Edit"
         >
-          <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
-        </svg>
-      </button>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+          </svg>
+        </button>
+
+        <button
+          className="icon-btn"
+          onClick={() => onDelete(expense.id)}
+          aria-label={`Delete ${expense.name}`}
+          title="Delete"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" />
+          </svg>
+        </button>
+      </div>
     </li>
   );
 }

@@ -53,3 +53,84 @@ export function getCurrentMonthLabel() {
     year: "numeric",
   });
 }
+
+// ---------- Shared validation ----------
+
+// Used by BOTH the add form and the edit modal
+export function validateExpense({ name, amount, category, date }) {
+  const errors = {};
+
+  if (!name.trim()) {
+    errors.name = "Expense name is required.";
+  } else if (name.trim().length > 50) {
+    errors.name = "Name must be 50 characters or less.";
+  }
+
+  const number = Number(amount);
+  if (String(amount).trim() === "") {
+    errors.amount = "Amount is required.";
+  } else if (Number.isNaN(number) || number <= 0) {
+    errors.amount = "Enter an amount greater than ₱0.";
+  } else if (number > 10000000) {
+    errors.amount = "Amount is too large.";
+  }
+
+  if (!category) {
+    errors.category = "Please choose a category.";
+  }
+
+  if (!date) {
+    errors.date = "Date is required.";
+  } else if (date > getTodayString()) {
+    errors.date = "Date cannot be in the future.";
+  }
+
+  return errors;
+}
+
+// Turns raw form values (strings) into a clean expense object
+export function cleanExpense({ name, amount, category, date }) {
+  return {
+    name: name.trim(),
+    amount: Math.round(Number(amount) * 100) / 100,
+    category,
+    date,
+  };
+}
+
+// Returns "" if valid, otherwise an error message
+export function validateBudgetAmount(value) {
+  const number = Number(value);
+  if (String(value).trim() === "" || Number.isNaN(number) || number <= 0) {
+    return "Enter a budget greater than ₱0.";
+  }
+  if (number > 100000000) {
+    return "Budget is too large.";
+  }
+  return "";
+}
+
+export function getBudgetStatus(spent, limit) {
+  if (!limit || limit <= 0) return "none";
+  if (spent > limit) return "over";
+  if (spent / limit >= 0.8) return "near";
+  return "safe";
+}
+
+export function getBudgetPercent(spent, limit) {
+  return limit > 0 ? Math.round((spent / limit) * 100) : 0;
+}
+
+
+export function getMonthSpending(expenses, monthKey) {
+  return expenses
+    .filter((e) => e.date.startsWith(monthKey))
+    .reduce(
+      (result, e) => {
+        result.total += e.amount;
+        result.byCategory[e.category] = (result.byCategory[e.category] || 0) + e.amount;
+        return result;
+      },
+      { total: 0, byCategory: {} }
+    );
+}
