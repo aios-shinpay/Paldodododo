@@ -212,3 +212,14 @@ h3 {
 .badge-entertainment { background: #fef9c3; color: #a16207; }
 .badge-health { background: #e6f9f5; color: #0f766e; }
 .badge-others { background: #eef1f4; color: #475569; }
+
+.btn-outline {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-outline:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}

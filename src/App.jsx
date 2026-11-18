@@ -2,13 +2,19 @@ import { useState, useEffect } from "react";
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 import SummaryCard from "./components/SummaryCard";
+import BudgetCard from "./components/BudgetCard";
 import ExpenseForm from "./components/ExpenseForm";
 import ExpenseList from "./components/ExpenseList";
 import CategoriesView from "./components/CategoriesView";
 import SettingsView from "./components/SettingsView";
-import { formatCurrency } from "./utils/helpers";
+import {
+  formatCurrency,
+  getCurrentMonthKey,
+  getCurrentMonthLabel,
+} from "./utils/helpers";
 
 const STORAGE_KEY = "paldododo-expenses";
+const BUDGET_KEY = "paldododo-budget";
 
 // Runs once when the app starts: load saved expenses
 function loadExpenses() {
@@ -21,8 +27,19 @@ function loadExpenses() {
   }
 }
 
+// Loads the monthly budget. 0 means "no budget set".
+function loadBudget() {
+  try {
+    const number = Number(localStorage.getItem(BUDGET_KEY));
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export default function App() {
   const [expenses, setExpenses] = useState(loadExpenses);
+  const [budget, setBudget] = useState(loadBudget);
   const [view, setView] = useState("dashboard");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [search, setSearch] = useState("");
@@ -33,6 +50,11 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
   }, [expenses]);
+
+  // Save the budget every time it changes
+  useEffect(() => {
+    localStorage.setItem(BUDGET_KEY, String(budget));
+  }, [budget]);
 
   // Hide the feedback message after 3 seconds
   useEffect(() => {
@@ -50,6 +72,12 @@ export default function App() {
       ? expenses.reduce((max, e) => (e.amount > max.amount ? e : max), expenses[0])
       : null;
 
+  // Spending for the current month only (dates look like "2026-11-17")
+  const monthKey = getCurrentMonthKey();
+  const monthSpent = expenses
+    .filter((e) => e.date.startsWith(monthKey))
+    .reduce((sum, e) => sum + e.amount, 0);
+
   // ---------- Filter -> search -> sort ----------
   const visibleExpenses = expenses
     .filter((e) => categoryFilter === "All" || e.category === categoryFilter)
@@ -63,7 +91,26 @@ export default function App() {
   // ---------- Handlers ----------
   function handleAddExpense(expense) {
     setExpenses((prev) => [expense, ...prev]);
-    setNotice({ type: "success", text: `"${expense.name}" was added.` });
+
+    // Default feedback, upgraded to a warning if the budget is nearly used up
+    let message = { type: "success", text: `"${expense.name}" was added.` };
+
+    if (budget > 0 && expense.date.startsWith(monthKey)) {
+      const newSpent = monthSpent + expense.amount;
+      if (newSpent > budget) {
+        message = {
+          type: "danger",
+          text: `"${expense.name}" added. You're over budget by ${formatCurrency(newSpent - budget)}.`,
+        };
+      } else if (newSpent >= budget * 0.8) {
+        message = {
+          type: "warning",
+          text: `"${expense.name}" added. You've used ${Math.round((newSpent / budget) * 100)}% of your budget.`,
+        };
+      }
+    }
+
+    setNotice(message);
   }
 
   function handleDeleteExpense(id) {
@@ -80,6 +127,15 @@ export default function App() {
     if (!confirmed) return;
     setExpenses([]);
     setNotice({ type: "danger", text: "All expenses were cleared." });
+  }
+
+  function handleSaveBudget(amount) {
+    setBudget(amount);
+    setNotice(
+      amount > 0
+        ? { type: "success", text: `Monthly budget set to ${formatCurrency(amount)}.` }
+        : { type: "danger", text: "Monthly budget removed." }
+    );
   }
 
   function handleAddClick() {
@@ -143,6 +199,13 @@ export default function App() {
                 subtitle={highest ? highest.name : "No expenses yet"}
               />
             </section>
+
+            <BudgetCard
+              budget={budget}
+              spent={monthSpent}
+              monthLabel={getCurrentMonthLabel()}
+              onSave={handleSaveBudget}
+            />
 
             <div className="dashboard-grid">
               <ExpenseForm onAddExpense={handleAddExpense} />

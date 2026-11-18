@@ -42,3 +42,14 @@ export function formatDate(dateString) {
     year: "numeric",
   });
 }
+
+export function getCurrentMonthKey() {
+  return getTodayString().slice(0, 7);
+}
+
+export function getCurrentMonthLabel() {
+  return new Date().toLocaleDateString("en-PH", {
+    month: "long",
+    year: "numeric",
+  });
+}
