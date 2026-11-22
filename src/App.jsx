@@ -18,6 +18,7 @@ import {
   getBudgetStatus,
   getMonthKeyOffset,
   getMonthLabel,
+  getTodayString,
 } from "./utils/helpers";
 
 const STORAGE_KEY = "paldododo-expenses";
@@ -71,6 +72,9 @@ export default function App() {
   const [sort, setSort] = useState("newest");
   const [notice, setNotice] = useState(null);
   const [period, setPeriod] = useState("current");
+  const [dateRange, setDateRange] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   // Modal state: which item is waiting for a decision (null = modal closed)
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -126,14 +130,45 @@ export default function App() {
   })).filter((item) => item.status === "near" || item.status === "over");
 
   // ---------- Filter -> search -> sort ----------
+  const today = getTodayString();
+  const weekStart = (() => {
+    const date = new Date();
+    const day = date.getDay();
+    date.setDate(date.getDate() - (day === 0 ? 6 : day - 1));
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const dayOfMonth = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${dayOfMonth}`;
+  })();
+
   const visibleExpenses = expenses
     .filter((e) =>
       period === "all"
         ? true
         : e.date.startsWith(period === "previous" ? getMonthKeyOffset(-1) : getMonthKeyOffset(0))
     )
+    .filter((e) => {
+      if (dateRange === "today") return e.date === today;
+      if (dateRange === "week") return e.date >= weekStart && e.date <= today;
+      if (dateRange === "month") return e.date.startsWith(currentMonthKey);
+      if (dateRange === "custom") {
+        if (dateFrom && e.date < dateFrom) return false;
+        if (dateTo && e.date > dateTo) return false;
+      }
+      return true;
+    })
     .filter((e) => categoryFilter === "All" || e.category === categoryFilter)
-    .filter((e) => e.name.toLowerCase().includes(search.trim().toLowerCase()))
+    .filter((e) => {
+      const query = search.trim().toLowerCase();
+      if (!query) return true;
+      return (
+        e.name.toLowerCase().includes(query) ||
+        e.category.toLowerCase().includes(query) ||
+        String(e.amount).includes(query) ||
+        e.amount.toLocaleString("en-PH").includes(query) ||
+        e.date.includes(query)
+      );
+    })
     .sort((a, b) =>
       sort === "newest"
         ? b.date.localeCompare(a.date) || b.id - a.id
@@ -283,6 +318,18 @@ export default function App() {
     onSortChange: setSort,
     categoryFilter,
     onCategoryChange: setCategoryFilter,
+    dateRange,
+    onDateRangeChange: (range) => {
+      setDateRange(range);
+      if (range !== "custom") {
+        setDateFrom("");
+        setDateTo("");
+      }
+    },
+    dateFrom,
+    dateTo,
+    onDateFromChange: setDateFrom,
+    onDateToChange: setDateTo,
     onEdit: setEditTarget,
     onDelete: handleDeleteClick,
   };

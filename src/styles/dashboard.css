@@ -264,6 +264,37 @@
   margin-bottom: 18px;
 }
 
+.date-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.custom-date-filter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.custom-date-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 12px 4px;
+}
+
 .chip {
   padding: 6px 14px;
   background: #fff;
@@ -562,6 +593,24 @@
 
   .toolbar {
     grid-template-columns: 1fr;
+  }
+
+  .custom-date-filter {
+    grid-template-columns: 1fr;
+  }
+
+  .date-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .date-filter .chip {
+    flex-shrink: 0;
+  }
+
+  .pagination .btn {
+    min-width: 88px;
   }
 
   /* Table rows become compact cards */

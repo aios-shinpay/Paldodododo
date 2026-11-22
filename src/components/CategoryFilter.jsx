@@ -10,6 +10,7 @@ export default function CategoryFilter({ selected, onChange }) {
           key={option}
           className={`chip ${selected === option ? "active" : ""}`}
           onClick={() => onChange(option)}
+          aria-pressed={selected === option}
         >
           {option}
         </button>

@@ -1,5 +1,9 @@
+import { useState } from "react";
 import ExpenseItem from "./ExpenseItem";
 import CategoryFilter from "./CategoryFilter";
+import { getTodayString } from "../utils/helpers";
+
+const PAGE_SIZE = 20;
 
 export default function ExpenseList({
   expenses,
@@ -10,9 +14,40 @@ export default function ExpenseList({
   onSortChange,
   categoryFilter,
   onCategoryChange,
+  dateRange,
+  onDateRangeChange,
+  dateFrom,
+  dateTo,
+  onDateFromChange,
+  onDateToChange,
   onEdit,
   onDelete,
 }) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(expenses.length / PAGE_SIZE));
+  const currentPage = page > pageCount ? 1 : page;
+  const pagedExpenses = expenses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  function changeSearch(value) {
+    setPage(1);
+    onSearchChange(value);
+  }
+
+  function changeSort(value) {
+    setPage(1);
+    onSortChange(value);
+  }
+
+  function changeCategory(value) {
+    setPage(1);
+    onCategoryChange(value);
+  }
+
+  function changeDateRange(value) {
+    setPage(1);
+    onDateRangeChange(value);
+  }
+
   let emptyMessage = null;
   if (totalCount === 0) {
     emptyMessage = {
@@ -39,15 +74,15 @@ export default function ExpenseList({
         <input
           type="search"
           className="input"
-          placeholder="Search by expense name..."
+          placeholder="Search name, category, amount, or date..."
           value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
+          onChange={(e) => changeSearch(e.target.value)}
           aria-label="Search expenses"
         />
         <select
           className="input"
           value={sort}
-          onChange={(e) => onSortChange(e.target.value)}
+          onChange={(e) => changeSort(e.target.value)}
           aria-label="Sort expenses"
         >
           <option value="newest">Newest first</option>
@@ -55,7 +90,59 @@ export default function ExpenseList({
         </select>
       </div>
 
-      <CategoryFilter selected={categoryFilter} onChange={onCategoryChange} />
+      <div className="date-filter" role="group" aria-label="Filter by date">
+        {[
+          ["all", "All dates"],
+          ["today", "Today"],
+          ["week", "This week"],
+          ["month", "This month"],
+          ["custom", "Custom"],
+        ].map(([value, label]) => (
+          <button
+            type="button"
+            key={value}
+            className={`chip ${dateRange === value ? "active" : ""}`}
+            onClick={() => changeDateRange(value)}
+            aria-pressed={dateRange === value}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {dateRange === "custom" && (
+        <div className="custom-date-filter">
+          <label>
+            <span>From</span>
+            <input
+              type="date"
+              className="input"
+              value={dateFrom}
+              max={dateTo || getTodayString()}
+              onChange={(e) => {
+                setPage(1);
+                onDateFromChange(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            <span>To</span>
+            <input
+              type="date"
+              className="input"
+              value={dateTo}
+              min={dateFrom || undefined}
+              max={getTodayString()}
+              onChange={(e) => {
+                setPage(1);
+                onDateToChange(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+      )}
+
+      <CategoryFilter selected={categoryFilter} onChange={changeCategory} />
 
       {emptyMessage ? (
         <div className="empty-state">
@@ -73,10 +160,33 @@ export default function ExpenseList({
             <span></span>
           </div>
           <ul className="expense-list">
-            {expenses.map((expense) => (
+            {pagedExpenses.map((expense) => (
               <ExpenseItem key={expense.id} expense={expense} onEdit={onEdit} onDelete={onDelete} />
             ))}
           </ul>
+          {pageCount > 1 && (
+            <nav className="pagination" aria-label="Transaction pages">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={currentPage === 1}
+              >
+                Previous
+              </button>
+              <span className="muted small">
+                Page {currentPage} of {pageCount}
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+                disabled={currentPage === pageCount}
+              >
+                Next
+              </button>
+            </nav>
+          )}
         </>
       )}
     </section>
