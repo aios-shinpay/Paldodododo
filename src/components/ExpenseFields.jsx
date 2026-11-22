@@ -19,10 +19,12 @@ export default function ExpenseFields({
           type="text"
           placeholder="e.g. Jollibee lunch"
           value={values.name}
+          aria-invalid={Boolean(errors.name)}
+          aria-describedby={errors.name ? `${idPrefix}-name-error` : undefined}
           data-autofocus={autoFocusName ? "true" : undefined}
           onChange={(e) => onChange("name", e.target.value)}
         />
-        {errors.name && <span className="error-text">{errors.name}</span>}
+        {errors.name && <span className="error-text" id={`${idPrefix}-name-error`}>{errors.name}</span>}
       </div>
 
       <div className="field">
@@ -36,9 +38,11 @@ export default function ExpenseFields({
           step="0.01"
           placeholder="0.00"
           value={values.amount}
+          aria-invalid={Boolean(errors.amount)}
+          aria-describedby={errors.amount ? `${idPrefix}-amount-error` : undefined}
           onChange={(e) => onChange("amount", e.target.value)}
         />
-        {errors.amount && <span className="error-text">{errors.amount}</span>}
+        {errors.amount && <span className="error-text" id={`${idPrefix}-amount-error`}>{errors.amount}</span>}
       </div>
 
       <div className="field">
@@ -47,6 +51,8 @@ export default function ExpenseFields({
           id={`${idPrefix}-category`}
           className={`input ${errors.category ? "invalid" : ""}`}
           value={values.category}
+          aria-invalid={Boolean(errors.category)}
+          aria-describedby={errors.category ? `${idPrefix}-category-error` : undefined}
           onChange={(e) => onChange("category", e.target.value)}
         >
           <option value="">Select a category</option>
@@ -56,7 +62,7 @@ export default function ExpenseFields({
             </option>
           ))}
         </select>
-        {errors.category && <span className="error-text">{errors.category}</span>}
+        {errors.category && <span className="error-text" id={`${idPrefix}-category-error`}>{errors.category}</span>}
       </div>
 
       <div className="field">
@@ -67,9 +73,11 @@ export default function ExpenseFields({
           type="date"
           max={getTodayString()}
           value={values.date}
+          aria-invalid={Boolean(errors.date)}
+          aria-describedby={errors.date ? `${idPrefix}-date-error` : undefined}
           onChange={(e) => onChange("date", e.target.value)}
         />
-        {errors.date && <span className="error-text">{errors.date}</span>}
+        {errors.date && <span className="error-text" id={`${idPrefix}-date-error`}>{errors.date}</span>}
       </div>
     </>
   );

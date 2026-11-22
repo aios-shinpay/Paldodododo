@@ -54,6 +54,23 @@ export function getCurrentMonthLabel() {
   });
 }
 
+export function getMonthKeyOffset(offset) {
+  const date = new Date();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + offset);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+export function getMonthLabel(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString("en-PH", {
+    month: "long",
+    year: "numeric",
+  });
+}
+
 // ---------- Shared validation ----------
 
 // Used by BOTH the add form and the edit modal

@@ -69,6 +69,8 @@ export default function Sidebar({ view, onNavigate }) {
                 className={`nav-btn ${view === item.id ? "active" : ""}`}
                 onClick={() => onNavigate(item.id)}
                 aria-current={view === item.id ? "page" : undefined}
+                aria-label={item.label}
+                title={item.label}
               >
                 <NavIcon name={item.id} />
                 <span className="nav-label">{item.label}</span>

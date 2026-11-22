@@ -16,6 +16,8 @@ import {
   getCurrentMonthLabel,
   getMonthSpending,
   getBudgetStatus,
+  getMonthKeyOffset,
+  getMonthLabel,
 } from "./utils/helpers";
 
 const STORAGE_KEY = "paldododo-expenses";
@@ -68,6 +70,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
   const [notice, setNotice] = useState(null);
+  const [period, setPeriod] = useState("current");
 
   // Modal state: which item is waiting for a decision (null = modal closed)
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -95,16 +98,22 @@ export default function App() {
   }, [notice]);
 
   // ---------- Calculations (recomputed on every render) ----------
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const count = expenses.length;
+  const currentMonthKey = getCurrentMonthKey();
+  const monthKey = period === "previous"
+    ? getMonthKeyOffset(-1)
+    : getMonthKeyOffset(0);
+  const periodExpenses = period === "all"
+    ? expenses
+    : expenses.filter((e) => e.date.startsWith(monthKey));
+  const total = periodExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const count = periodExpenses.length;
   const average = count > 0 ? total / count : 0;
   const highest =
     count > 0
-      ? expenses.reduce((max, e) => (e.amount > max.amount ? e : max), expenses[0])
+      ? periodExpenses.reduce((max, e) => (e.amount > max.amount ? e : max), periodExpenses[0])
       : null;
 
   // This month's spending: overall and per category
-  const monthKey = getCurrentMonthKey();
   const { total: monthSpent, byCategory: monthByCategory } = getMonthSpending(
     expenses,
     monthKey
@@ -118,6 +127,11 @@ export default function App() {
 
   // ---------- Filter -> search -> sort ----------
   const visibleExpenses = expenses
+    .filter((e) =>
+      period === "all"
+        ? true
+        : e.date.startsWith(period === "previous" ? getMonthKeyOffset(-1) : getMonthKeyOffset(0))
+    )
     .filter((e) => categoryFilter === "All" || e.category === categoryFilter)
     .filter((e) => e.name.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) =>
@@ -131,7 +145,7 @@ export default function App() {
   function withBudgetWarnings(text, nextExpenses, category, touchesThisMonth) {
     if (!touchesThisMonth) return { type: "success", text };
 
-    const month = getMonthSpending(nextExpenses, monthKey);
+    const month = getMonthSpending(nextExpenses, currentMonthKey);
     const warnings = [];
     let type = "success";
 
@@ -167,7 +181,7 @@ export default function App() {
         `"${expense.name}" was added.`,
         next,
         expense.category,
-        expense.date.startsWith(monthKey)
+        expense.date.startsWith(currentMonthKey)
       )
     );
   }
@@ -188,7 +202,7 @@ export default function App() {
     setExpenses(next);
 
     const touchesThisMonth =
-      original.date.startsWith(monthKey) || updated.date.startsWith(monthKey);
+      original.date.startsWith(currentMonthKey) || updated.date.startsWith(currentMonthKey);
     setNotice(
       withBudgetWarnings(
         `"${updated.name}" was updated.`,
@@ -273,6 +287,21 @@ export default function App() {
     onDelete: handleDeleteClick,
   };
 
+  const trendMonths = Array.from({ length: 6 }, (_, index) => {
+    const key = getMonthKeyOffset(index - 5);
+    const result = getMonthSpending(expenses, key);
+    return { key, label: getMonthLabel(key).replace(/ 20\d{2}/, ""), total: result.total };
+  });
+  const trendMax = Math.max(...trendMonths.map((month) => month.total), 1);
+  const periodCategoryTotals = CATEGORIES.map((category) => ({
+    category,
+    total: periodExpenses.reduce(
+      (sum, expense) => sum + (expense.category === category ? expense.amount : 0),
+      0
+    ),
+  })).sort((a, b) => b.total - a.total);
+  const categoryMax = Math.max(...periodCategoryTotals.map((item) => item.total), 1);
+
   return (
     <div className="app">
       <Sidebar view={view} onNavigate={setView} />
@@ -282,17 +311,45 @@ export default function App() {
 
         {view === "dashboard" && (
           <>
+            <div className="period-toolbar" aria-label="Dashboard period">
+              <button
+                className={`chip ${period === "previous" ? "active" : ""}`}
+                onClick={() => setPeriod("previous")}
+                aria-pressed={period === "previous"}
+              >
+                Previous month
+              </button>
+              <button
+                className={`chip ${period === "current" ? "active" : ""}`}
+                onClick={() => setPeriod("current")}
+                aria-pressed={period === "current"}
+              >
+                This month
+              </button>
+              <button
+                className={`chip ${period === "all" ? "active" : ""}`}
+                onClick={() => setPeriod("all")}
+                aria-pressed={period === "all"}
+              >
+                All time
+              </button>
+            </div>
+
             <section className="summary-grid">
               <SummaryCard
                 title="Total Expenses"
                 value={formatCurrency(total)}
-                subtitle="All recorded spending"
+                subtitle={period === "all" ? "All recorded spending" : getMonthLabel(monthKey)}
                 highlight
               />
               <SummaryCard
                 title="Transactions"
                 value={count}
-                subtitle={count === 1 ? "1 expense recorded" : `${count} expenses recorded`}
+                subtitle={
+                  count === 1
+                    ? `1 expense in ${period === "all" ? "all time" : getMonthLabel(monthKey)}`
+                    : `${count} expenses in ${period === "all" ? "all time" : getMonthLabel(monthKey)}`
+                }
               />
               <SummaryCard
                 title="Average Expense"
@@ -309,10 +366,59 @@ export default function App() {
             <BudgetCard
               budget={budget}
               spent={monthSpent}
-              monthLabel={getCurrentMonthLabel()}
+              monthLabel={period === "previous" ? getMonthLabel(monthKey) : getCurrentMonthLabel()}
               categoryAlerts={categoryAlerts}
               onSave={handleSaveBudget}
             />
+
+            <section className="insights-grid" aria-label="Spending insights">
+              <article className="card">
+                <div className="card-header">
+                  <h2>6-Month Trend</h2>
+                  <span className="muted small">Monthly spending</span>
+                </div>
+                <div className="trend-chart" role="img" aria-label="Monthly spending for the last six months">
+                  {trendMonths.map((month) => (
+                    <div className="trend-column" key={month.key}>
+                      <div className="trend-value">{formatCurrency(month.total)}</div>
+                      <div className="trend-track">
+                        <div
+                          className="trend-bar"
+                          style={{ height: `${Math.max((month.total / trendMax) * 100, month.total ? 4 : 0)}%` }}
+                        />
+                      </div>
+                      <span className="trend-label">{month.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+
+              <article className="card">
+                <div className="card-header">
+                  <h2>Category Breakdown</h2>
+                  <span className="muted small">{period === "all" ? "All time" : getMonthLabel(monthKey)}</span>
+                </div>
+                <div className="category-breakdown">
+                  {periodCategoryTotals.filter((item) => item.total > 0).slice(0, 5).map((item) => (
+                    <div className="category-breakdown-row" key={item.category}>
+                      <div className="category-breakdown-top">
+                        <span>{item.category}</span>
+                        <strong>{formatCurrency(item.total)}</strong>
+                      </div>
+                      <div className="bar">
+                        <div
+                          className="bar-fill"
+                          style={{ width: `${(item.total / categoryMax) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {periodCategoryTotals.every((item) => item.total === 0) && (
+                    <p className="muted">No spending in this period.</p>
+                  )}
+                </div>
+              </article>
+            </section>
 
             <div className="dashboard-grid">
               <ExpenseForm onAddExpense={handleAddExpense} />
