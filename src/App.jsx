@@ -468,7 +468,12 @@ export default function App() {
             </section>
 
             <div className="dashboard-grid">
-              <ExpenseForm onAddExpense={handleAddExpense} />
+              <ExpenseForm
+                onAddExpense={handleAddExpense}
+                recentExpenses={expenses
+                  .slice()
+                  .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)}
+              />
               <ExpenseList {...listProps} />
             </div>
           </>
@@ -526,6 +531,25 @@ export default function App() {
           {notice.text}
         </div>
       )}
+      <button
+        type="button"
+        className="mobile-add-btn"
+        onClick={handleAddClick}
+        aria-label="Add expense"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.25"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
     </div>
   );
 }
