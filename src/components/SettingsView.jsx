@@ -1,4 +1,4 @@
-export default function SettingsView({ count, onClearAll }) {
+export default function SettingsView({ count, storageError, onClearAll }) {
   return (
     <section className="card settings-card">
       <div className="card-header">
@@ -12,6 +12,9 @@ export default function SettingsView({ count, onClearAll }) {
             Your expenses are stored in this browser using localStorage. You currently
             have {count} saved {count === 1 ? "expense" : "expenses"}.
           </p>
+          {storageError && (
+            <p className="storage-error" role="alert">{storageError}</p>
+          )}
         </div>
         <button className="btn btn-danger" onClick={onClearAll} disabled={count === 0}>
           Clear all expenses

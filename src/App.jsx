@@ -66,6 +66,15 @@ function loadCategoryBudgets() {
   }
 }
 
+function saveLocalValue(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [expenses, setExpenses] = useState(loadExpenses);
   const [budget, setBudget] = useState(loadBudget);
@@ -79,6 +88,7 @@ export default function App() {
   const [dateRange, setDateRange] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [storageError, setStorageError] = useState("");
 
   // Modal state: which item is waiting for a decision (null = modal closed)
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -87,16 +97,21 @@ export default function App() {
 
   // ---------- Persist to localStorage ----------
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
-  }, [expenses]);
+    const allSaved =
+      saveLocalValue(STORAGE_KEY, JSON.stringify(expenses)) &&
+      saveLocalValue(BUDGET_KEY, String(budget)) &&
+      saveLocalValue(CATEGORY_BUDGETS_KEY, JSON.stringify(categoryBudgets));
 
-  useEffect(() => {
-    localStorage.setItem(BUDGET_KEY, String(budget));
-  }, [budget]);
+    const timer = setTimeout(() => {
+      setStorageError(
+        allSaved
+          ? ""
+          : "Browser storage is unavailable or full. Changes may not persist."
+      );
+    }, 0);
 
-  useEffect(() => {
-    localStorage.setItem(CATEGORY_BUDGETS_KEY, JSON.stringify(categoryBudgets));
-  }, [categoryBudgets]);
+    return () => clearTimeout(timer);
+  }, [expenses, budget, categoryBudgets]);
 
   // Hide the feedback message after 3 seconds
   useEffect(() => {
@@ -497,7 +512,11 @@ export default function App() {
         )}
 
         {view === "settings" && (
-          <SettingsView count={expenses.length} onClearAll={() => setShowClearConfirm(true)} />
+          <SettingsView
+            count={expenses.length}
+            storageError={storageError}
+            onClearAll={() => setShowClearConfirm(true)}
+          />
         )}
       </main>
 

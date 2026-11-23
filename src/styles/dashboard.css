@@ -510,6 +510,11 @@
   font-size: 0.9rem;
 }
 
+.settings-row .storage-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: fixed;
