@@ -94,6 +94,7 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [importPayload, setImportPayload] = useState(null);
 
   // ---------- Persist to localStorage ----------
   useEffect(() => {
@@ -284,6 +285,71 @@ export default function App() {
     setExpenses([]);
     setNotice({ type: "danger", text: "All expenses were cleared." });
     setShowClearConfirm(false);
+  }
+
+  function handleExportBackup() {
+    const backup = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      expenses,
+      budget,
+      categoryBudgets,
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `paldododo-backup-${getTodayString()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice({ type: "success", text: "Backup exported." });
+  }
+
+  async function handleImportBackup(file) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed.expenses)) {
+        throw new Error("Invalid backup");
+      }
+
+      const importedExpenses = parsed.expenses
+        .map(normalizeStoredExpense)
+        .filter((expense) => expense !== null);
+      const importedBudget = Number(parsed.budget);
+      const importedCategoryBudgets = {};
+
+      if (parsed.categoryBudgets && typeof parsed.categoryBudgets === "object") {
+        CATEGORIES.forEach((category) => {
+          const amount = Number(parsed.categoryBudgets[category]);
+          if (Number.isFinite(amount) && amount > 0) {
+            importedCategoryBudgets[category] = amount;
+          }
+        });
+      }
+
+      setImportPayload({
+        expenses: importedExpenses,
+        budget: Number.isFinite(importedBudget) && importedBudget > 0 ? importedBudget : 0,
+        categoryBudgets: importedCategoryBudgets,
+      });
+    } catch {
+      setNotice({ type: "danger", text: "That backup file is invalid." });
+    }
+  }
+
+  function confirmImport() {
+    setExpenses(importPayload.expenses);
+    setBudget(importPayload.budget);
+    setCategoryBudgets(importPayload.categoryBudgets);
+    setNotice({
+      type: "success",
+      text: `Backup restored with ${importPayload.expenses.length} ${importPayload.expenses.length === 1 ? "expense" : "expenses"}.`,
+    });
+    setImportPayload(null);
   }
 
   // ---------- Budget handlers ----------
@@ -515,6 +581,8 @@ export default function App() {
           <SettingsView
             count={expenses.length}
             storageError={storageError}
+            onExport={handleExportBackup}
+            onImport={handleImportBackup}
             onClearAll={() => setShowClearConfirm(true)}
           />
         )}
@@ -546,6 +614,16 @@ export default function App() {
           confirmLabel="Clear all"
           onConfirm={confirmClearAll}
           onCancel={() => setShowClearConfirm(false)}
+        />
+      )}
+
+      {importPayload && (
+        <ConfirmDialog
+          title="Restore backup?"
+          message={`This backup contains ${importPayload.expenses.length} ${importPayload.expenses.length === 1 ? "expense" : "expenses"}. Restoring it replaces all current expenses and budgets.`}
+          confirmLabel="Restore"
+          onConfirm={confirmImport}
+          onCancel={() => setImportPayload(null)}
         />
       )}
 
