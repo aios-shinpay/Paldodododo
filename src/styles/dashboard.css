@@ -720,6 +720,52 @@
   }
 }
 
+@media (max-width: 420px) {
+  .header {
+    align-items: center;
+  }
+
+  .header-right {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-btn {
+    min-width: 68px;
+  }
+
+  .expense-item {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "name amount"
+      "category actions"
+      "date date";
+  }
+
+  .item-date {
+    text-align: left;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 /* ---------- Budget card ---------- */
 .budget-card {
   transition: border-color var(--transition), background var(--transition);

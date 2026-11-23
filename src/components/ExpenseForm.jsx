@@ -1,6 +1,6 @@
 import { useState } from "react";
 import ExpenseFields from "./ExpenseFields";
-import { getTodayString, validateExpense, cleanExpense } from "../utils/helpers";
+import { getTodayString, validateExpense, cleanExpense, createExpenseId } from "../utils/helpers";
 
 function emptyForm() {
   return { name: "", amount: "", category: "", date: getTodayString() };
@@ -32,7 +32,7 @@ export default function ExpenseForm({ onAddExpense, recentExpenses = [] }) {
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
-    onAddExpense({ id: Date.now(), ...cleanExpense(values) });
+    onAddExpense({ id: createExpenseId(), ...cleanExpense(values) });
 
     setValues(emptyForm());
     setErrors({});

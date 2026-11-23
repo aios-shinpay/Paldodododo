@@ -115,6 +115,43 @@ export function cleanExpense({ name, amount, category, date }) {
   };
 }
 
+export function createExpenseId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function normalizeStoredExpense(expense) {
+  if (!expense || typeof expense !== "object") return null;
+
+  const name = typeof expense.name === "string" ? expense.name.trim() : "";
+  const amount = Number(expense.amount);
+  const category = CATEGORIES.includes(expense.category) ? expense.category : "";
+  const date = typeof expense.date === "string" ? expense.date : "";
+
+  if (
+    !name ||
+    name.length > 50 ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    amount > 10000000 ||
+    !category ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    date > getTodayString()
+  ) {
+    return null;
+  }
+
+  return {
+    id: expense.id ?? createExpenseId(),
+    name,
+    amount: Math.round(amount * 100) / 100,
+    category,
+    date,
+  };
+}
+
 // Returns "" if valid, otherwise an error message
 export function validateBudgetAmount(value) {
   const number = Number(value);

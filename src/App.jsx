@@ -19,6 +19,7 @@ import {
   getMonthKeyOffset,
   getMonthLabel,
   getTodayString,
+  normalizeStoredExpense,
 } from "./utils/helpers";
 
 const STORAGE_KEY = "paldododo-expenses";
@@ -30,7 +31,10 @@ function loadExpenses() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     const parsed = saved ? JSON.parse(saved) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeStoredExpense)
+      .filter((expense) => expense !== null);
   } catch {
     return [];
   }
@@ -171,8 +175,8 @@ export default function App() {
     })
     .sort((a, b) =>
       sort === "newest"
-        ? b.date.localeCompare(a.date) || b.id - a.id
-        : a.date.localeCompare(b.date) || a.id - b.id
+        ? b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id), "en", { numeric: true })
+        : a.date.localeCompare(b.date) || String(a.id).localeCompare(String(b.id), "en", { numeric: true })
     );
 
   // ---------- Budget warnings for toasts ----------
@@ -493,7 +497,7 @@ export default function App() {
         )}
 
         {view === "settings" && (
-          <SettingsView count={count} onClearAll={() => setShowClearConfirm(true)} />
+          <SettingsView count={expenses.length} onClearAll={() => setShowClearConfirm(true)} />
         )}
       </main>
 
@@ -519,7 +523,7 @@ export default function App() {
       {showClearConfirm && (
         <ConfirmDialog
           title="Clear all expenses?"
-          message={`All ${count} saved ${count === 1 ? "expense" : "expenses"} will be permanently deleted. Your budgets are kept. This cannot be undone.`}
+          message={`All ${expenses.length} saved ${expenses.length === 1 ? "expense" : "expenses"} will be permanently deleted. Your budgets are kept. This cannot be undone.`}
           confirmLabel="Clear all"
           onConfirm={confirmClearAll}
           onCancel={() => setShowClearConfirm(false)}
