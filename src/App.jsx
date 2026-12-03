@@ -498,7 +498,7 @@ export default function App() {
             <BudgetCard
               budget={budget}
               spent={monthSpent}
-              monthLabel={period === "previous" ? getMonthLabel(monthKey) : getCurrentMonthLabel()}
+              monthLabel={getMonthLabel(monthKey)}
               categoryAlerts={categoryAlerts}
               onSave={handleSaveBudget}
             />
@@ -557,7 +557,10 @@ export default function App() {
                 onAddExpense={handleAddExpense}
                 recentExpenses={expenses
                   .slice()
-                  .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)}
+                  .sort((a, b) =>
+                    b.date.localeCompare(a.date) ||
+                    String(b.id).localeCompare(String(a.id), "en", { numeric: true })
+                  )}
               />
               <ExpenseList {...listProps} />
             </div>
@@ -628,7 +631,7 @@ export default function App() {
       )}
 
       {notice && (
-        <div className={`toast toast-${notice.type}`} role="status">
+        <div className={`toast toast-${notice.type}`} role="status" aria-live="polite">
           {notice.text}
         </div>
       )}

@@ -122,6 +122,7 @@ export default function ExpenseList({
               onChange={(e) => {
                 setPage(1);
                 onDateFromChange(e.target.value);
+                if (dateTo && e.target.value > dateTo) onDateToChange("");
               }}
             />
           </label>
@@ -136,6 +137,7 @@ export default function ExpenseList({
               onChange={(e) => {
                 setPage(1);
                 onDateToChange(e.target.value);
+                if (dateFrom && e.target.value && e.target.value < dateFrom) onDateFromChange("");
               }}
             />
           </label>

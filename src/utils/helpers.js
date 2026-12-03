@@ -92,17 +92,30 @@ export function validateExpense({ name, amount, category, date }) {
     errors.amount = "Amount is too large.";
   }
 
-  if (!category) {
+  if (!CATEGORIES.includes(category)) {
     errors.category = "Please choose a category.";
   }
 
   if (!date) {
     errors.date = "Date is required.";
+  } else if (!isValidDateString(date)) {
+    errors.date = "Enter a valid date.";
   } else if (date > getTodayString()) {
     errors.date = "Date cannot be in the future.";
   }
 
   return errors;
+}
+
+export function isValidDateString(date) {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return (
+    parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day
+  );
 }
 
 // Turns raw form values (strings) into a clean expense object
@@ -137,7 +150,7 @@ export function normalizeStoredExpense(expense) {
     amount <= 0 ||
     amount > 10000000 ||
     !category ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !isValidDateString(date) ||
     date > getTodayString()
   ) {
     return null;
@@ -155,7 +168,7 @@ export function normalizeStoredExpense(expense) {
 // Returns "" if valid, otherwise an error message
 export function validateBudgetAmount(value) {
   const number = Number(value);
-  if (String(value).trim() === "" || Number.isNaN(number) || number <= 0) {
+  if (String(value).trim() === "" || !Number.isFinite(number) || number <= 0) {
     return "Enter a budget greater than ₱0.";
   }
   if (number > 100000000) {
